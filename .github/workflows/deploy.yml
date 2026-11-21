@@ -81,7 +81,6 @@ jobs:
             AWS_USE_PATH_STYLE_ENDPOINT=false
             SENTRY_LARAVEL_DSN=${{ secrets.SENTRY_LARAVEL_DSN }}
             GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
-            GEMINI_MODEL=${{ secrets.GEMINI_MODEL }}
             GEMINI_MODELS=${{ secrets.GEMINI_MODELS }}
             DEEPSEEK_ENABLED=${{ secrets.DEEPSEEK_ENABLED }}
             DEEPSEEK_API_KEY=${{ secrets.DEEPSEEK_API_KEY }}

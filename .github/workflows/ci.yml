@@ -12,7 +12,6 @@ jobs:
 
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
       GEMINI_MODELS: ${{ secrets.GEMINI_MODELS }}
       GEMINI_REQUEST_TIMEOUT: ${{ secrets.GEMINI_REQUEST_TIMEOUT }}
       OPENROUTER_ENABLED: ${{ secrets.OPENROUTER_ENABLED }}
