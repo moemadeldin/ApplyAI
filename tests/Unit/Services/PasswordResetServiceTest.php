@@ -45,6 +45,7 @@ test('checkCode validates code and creates token', function (): void {
     $user = User::factory()->create([
         'status' => Status::ACTIVE,
         'verification_code' => 123456,
+        'verification_code_expire_at' => now()->addMinutes(Constants::EXPIRATION_VERIFICATION_CODE_TIME_IN_MINUTES),
     ]);
 
     $result = $this->service->checkCode($user->email, '123456');

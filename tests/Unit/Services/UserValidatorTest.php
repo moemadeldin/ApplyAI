@@ -78,10 +78,43 @@ test('user passes wrong verfiication code', function (): void {
 });
 test('user passes correct verfiication code', function (): void {
 
-    $user = User::factory()->create(['verification_code' => '2222']);
+    $user = User::factory()->create([
+        'verification_code' => '2222',
+        'verification_code_expire_at' => now()->addMinutes(5),
+    ]);
 
     $this->validator->validateVerificationCode($user, '2222');
 
     expect(true)->toBeTrue();
+
+});
+
+test('user passes an expired verification code', function (): void {
+
+    $user = User::factory()->create([
+        'verification_code' => '2222',
+        'verification_code_expire_at' => now()->subMinute(),
+    ]);
+
+    $this->expectException(AuthException::class);
+    $this->expectExceptionMessage('Invalid Code.');
+    $this->expectExceptionCode(Response::HTTP_BAD_REQUEST);
+
+    $this->validator->validateVerificationCode($user, '2222');
+
+});
+
+test('user passes a verification code with no expiry set', function (): void {
+
+    $user = User::factory()->create([
+        'verification_code' => '2222',
+        'verification_code_expire_at' => null,
+    ]);
+
+    $this->expectException(AuthException::class);
+    $this->expectExceptionMessage('Invalid Code.');
+    $this->expectExceptionCode(Response::HTTP_BAD_REQUEST);
+
+    $this->validator->validateVerificationCode($user, '2222');
 
 });

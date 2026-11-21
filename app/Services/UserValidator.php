@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Exceptions\AuthException;
 use App\Models\User;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Hash;
 use SensitiveParameter;
 
@@ -32,6 +33,15 @@ final readonly class UserValidator
 
     public function validateVerificationCode(User $user, string $verificationCode): void
     {
-        throw_if($user->verification_code !== $verificationCode, AuthException::class, 'Invalid Code.', Response::HTTP_BAD_REQUEST);
+        $expiresAt = $user->verification_code_expire_at;
+
+        throw_if(
+            $user->verification_code !== $verificationCode
+                || $expiresAt === null
+                || Date::now()->greaterThan($expiresAt),
+            AuthException::class,
+            'Invalid Code.',
+            Response::HTTP_BAD_REQUEST,
+        );
     }
 }

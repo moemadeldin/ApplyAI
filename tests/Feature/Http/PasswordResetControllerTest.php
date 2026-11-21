@@ -63,6 +63,21 @@ it('fails with invalid code', function (): void {
     $response->assertStatus(Response::HTTP_BAD_REQUEST);
 });
 
+it('rejects an expired verification code at verify-code endpoint', function (): void {
+    $user = User::factory()->create();
+    $user->update([
+        'verification_code' => '123456',
+        'verification_code_expire_at' => now()->subMinute(),
+    ]);
+
+    $response = $this->postJson(route('verify.code'), [
+        'email' => $user->email,
+        'code' => '123456',
+    ]);
+
+    $response->assertStatus(Response::HTTP_BAD_REQUEST);
+});
+
 it('resets password successfully', function (): void {
     $user = User::factory()->create();
     $user->update([
