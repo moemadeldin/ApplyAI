@@ -47,9 +47,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->name('custom-vacancies.index');
 
         Route::post('custom-vacancies', 'store')
+            ->middleware('throttle:ai-submit')
             ->name('custom-vacancies.store');
 
         Route::post('custom-vacancies/preview', JobUrlPreviewController::class)
+            ->middleware('throttle:ai-light')
             ->name('custom-vacancies.preview');
 
         Route::get('custom-vacancies/{customJobVacancy}', 'show')
@@ -81,6 +83,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
 
     Route::get('custom-vacancies/{customJobVacancy}/cover-letter', CoverLetterController::class)
+        ->middleware('throttle:ai-light')
         ->name('cover-letter.generate');
 
     Route::get('dashboard/stats', DashboardController::class)

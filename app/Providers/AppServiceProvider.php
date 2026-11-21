@@ -7,7 +7,10 @@ namespace App\Providers;
 use App\Services\FetchJobPageService;
 use App\Services\GeminiClient;
 use App\Services\OpenAiCompatibleClient;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -26,6 +29,8 @@ final class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->configureRateLimiting();
+
         Model::unguard();
         Model::shouldBeStrict();
 
@@ -89,5 +94,23 @@ final class AppServiceProvider extends ServiceProvider
             readerUrl: $jinaReaderUrl,
             timeout: $timeout,
         ));
+    }
+
+    private function configureRateLimiting(): void
+    {
+        RateLimiter::for('ai-submit', fn (Request $request): Limit => Limit::perMinute(
+            $this->rateLimitAttempts('submit_attempts', 10)
+        )->by((string) ($request->ip() ?? 'unknown')));
+
+        RateLimiter::for('ai-light', fn (Request $request): Limit => Limit::perMinute(
+            $this->rateLimitAttempts('light_attempts', 20)
+        )->by((string) ($request->ip() ?? 'unknown')));
+    }
+
+    private function rateLimitAttempts(string $key, int $default): int
+    {
+        $value = config('rate_limiting.'.$key, $default);
+
+        return is_int($value) && $value > 0 ? $value : $default;
     }
 }
