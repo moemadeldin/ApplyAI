@@ -16,6 +16,8 @@ use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 #[Backoff(30)]
@@ -41,15 +43,14 @@ final class ProcessCustomJobVacancyJob implements ShouldQueue
         $vacancy = $this->vacancy;
         $application = $this->application;
 
-        $vacancy->update([
-            'status' => ProcessingStatus::PROCESSING->value,
-            'current_step' => 'parse',
-            'error_message' => null,
-        ]);
-        $application->update([
-            'status' => ProcessingStatus::PROCESSING->value,
-            'error_message' => null,
-        ]);
+        if (! $this->claim($vacancy, $application)) {
+            Log::info('Skipping duplicate vacancy processing.', [
+                'vacancy_id' => $vacancy->id,
+                'application_id' => $application->id,
+            ]);
+
+            return;
+        }
 
         try {
             $action->handle($vacancy, $vacancy->user);
@@ -81,5 +82,45 @@ final class ProcessCustomJobVacancyJob implements ShouldQueue
 
             throw $exception;
         }
+    }
+
+    /**
+     * Atomically claim both rows for processing. FAILED is claimable so Laravel's
+     * automatic retries still run after a caught failure; PROCESSING is exclusive
+     * so a duplicate or concurrently redelivered job cannot start a second pipeline.
+     */
+    private function claim(CustomJobVacancy $vacancy, CustomJobApplication $application): bool
+    {
+        $claimable = [ProcessingStatus::PENDING->value, ProcessingStatus::FAILED->value];
+
+        DB::beginTransaction();
+
+        $claimedVacancy = CustomJobVacancy::query()
+            ->whereKey($vacancy->id)
+            ->whereIn('status', $claimable)
+            ->update([
+                'status' => ProcessingStatus::PROCESSING->value,
+                'current_step' => 'parse',
+                'error_message' => null,
+            ]);
+
+        $claimedApplication = CustomJobApplication::query()
+            ->whereKey($application->id)
+            ->whereIn('status', $claimable)
+            ->update([
+                'status' => ProcessingStatus::PROCESSING->value,
+                'current_step' => 'parse',
+                'error_message' => null,
+            ]);
+
+        if ($claimedVacancy !== 1 || $claimedApplication !== 1) {
+            DB::rollBack();
+
+            return false;
+        }
+
+        DB::commit();
+
+        return true;
     }
 }

@@ -150,3 +150,61 @@ test('has retry configuration', function (): void {
     expect($job->tries)->toBe(3)
         ->and($job->backoff)->toBe(30);
 });
+
+test('skips a vacancy already claimed as processing', function (): void {
+    $user = User::factory()->has(Resume::factory(['extracted_text' => 'My resume text for testing']))->create();
+    $setup = processJobSetup($user);
+
+    $setup['vacancy']->update(['status' => ProcessingStatus::PROCESSING->value, 'current_step' => 'parse']);
+    $setup['application']->update(['status' => ProcessingStatus::PROCESSING->value]);
+
+    Gemini::fake([processJobTextResponse('This is not valid JSON')]);
+
+    $job = new ProcessCustomJobVacancyJob($setup['vacancy'], $setup['application']);
+    $job->handle(resolve(App\Actions\CustomJobVacancy\CreateCustomJobVacancyAction::class));
+
+    Gemini::assertNothingSent();
+    expect($setup['vacancy']->refresh()->status)->toBe(ProcessingStatus::PROCESSING)
+        ->and($setup['application']->refresh()->status)->toBe(ProcessingStatus::PROCESSING);
+});
+
+test('retries a failed vacancy because failed rows can be claimed again', function (): void {
+    $user = User::factory()->has(Resume::factory(['extracted_text' => 'My resume text for testing']))->create();
+    $setup = processJobSetup($user);
+
+    $action = resolve(App\Actions\CustomJobVacancy\CreateCustomJobVacancyAction::class);
+
+    Gemini::fake([processJobTextResponse('This is not valid JSON')]);
+    $firstAttempt = new ProcessCustomJobVacancyJob($setup['vacancy'], $setup['application']);
+
+    try {
+        $firstAttempt->handle($action);
+        $this->fail('Expected the first attempt to throw.');
+    } catch (JsonException) {
+        // expected: the job marks FAILED and rethrows so Laravel retries it
+    }
+
+    expect($setup['vacancy']->refresh()->status)->toBe(ProcessingStatus::FAILED);
+
+    // GeminiClient caches raw responses for 30 days, so clear the malformed one
+    // before exercising the retry path.
+    Cache::flush();
+
+    Gemini::fake([
+        processJobJsonResponse(processJobVacancyPayload()),
+        processJobJsonResponse([
+            'score' => 85,
+            'feedback' => ['strengths' => ['Laravel'], 'weaknesses' => []],
+            'suggestions' => 'Good',
+        ]),
+        processJobTextResponse('Optimized resume content'),
+        processJobJsonResponse(processJobQaPayload()),
+        processJobTextResponse('Cover letter content'),
+    ]);
+
+    $secondAttempt = new ProcessCustomJobVacancyJob($setup['vacancy']->refresh(), $setup['application']->refresh());
+    $secondAttempt->handle($action);
+
+    expect($setup['vacancy']->refresh()->status)->toBe(ProcessingStatus::COMPLETED)
+        ->and($setup['application']->refresh()->status)->toBe(ProcessingStatus::COMPLETED);
+});
