@@ -11,3 +11,4 @@ Artisan::command('inspire', function (): void {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('codes:clear')->everyMinute();
+Schedule::command('vacancies:recover-stale')->everyFiveMinutes();

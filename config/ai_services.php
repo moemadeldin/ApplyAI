@@ -21,4 +21,6 @@ return [
     'temperature' => (float) env('AI_TEMPERATURE', 0.3),
 
     'timeout' => (int) env('AI_TIMEOUT', 60),
+
+    'processing_stale_minutes' => (int) env('AI_PROCESSING_STALE_MINUTES', 15),
 ];
