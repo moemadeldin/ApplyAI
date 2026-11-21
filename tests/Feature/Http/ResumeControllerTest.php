@@ -47,4 +47,20 @@ describe('ResumeController', function (): void {
 
         $response->assertStatus(Response::HTTP_UNAUTHORIZED);
     });
+
+    it('rejects a resume PDF larger than 10 MB', function (): void {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+
+        $oversized = UploadedFile::fake()->create('resume.pdf', 10241, 'application/pdf');
+
+        $response = $this->post(route('resumes.store'), [
+            'path' => $oversized,
+        ]);
+
+        $response->assertSessionHasErrors(['path']);
+
+        $user->load('resume');
+        expect($user->resume)->toBeNull();
+    });
 });

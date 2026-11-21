@@ -17,7 +17,7 @@ final class StoreResumeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'path' => ['required', 'file', 'mimes:pdf'],
+            'path' => ['required', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:10240'],
         ];
     }
 }
