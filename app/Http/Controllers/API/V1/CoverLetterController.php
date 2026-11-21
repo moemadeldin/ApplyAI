@@ -20,8 +20,10 @@ final readonly class CoverLetterController
 
     public function __invoke(
         #[CurrentUser] User $user,
-        CustomJobVacancy $job,
+        CustomJobVacancy $customJobVacancy,
     ): JsonResponse {
+        abort_if($customJobVacancy->user_id !== $user->id, Response::HTTP_NOT_FOUND);
+
         $user->loadMissing('resume');
 
         if (empty($user->resume->extracted_text)) {
@@ -30,7 +32,7 @@ final readonly class CoverLetterController
 
         $coverLetter = $this->service->generate(
             (string) $user->resume->extracted_text,
-            (string) $job->description
+            (string) $customJobVacancy->description
         );
 
         return $this->success(['cover_letter' => $coverLetter], 'Cover letter generated successfully', Response::HTTP_CREATED);

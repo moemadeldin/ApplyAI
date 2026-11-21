@@ -53,3 +53,34 @@ test('returns 401 when not authenticated', function (): void {
 
     $response->assertStatus(Response::HTTP_UNAUTHORIZED);
 });
+
+test('returns 404 when requesting a cover letter for another user vacancy', function (): void {
+    $owner = User::factory()->has(Resume::factory(['extracted_text' => 'Owner resume text']))->create();
+    $otherUser = User::factory()->has(Resume::factory(['extracted_text' => 'Other resume text']))->create();
+    $vacancy = CustomJobVacancy::factory()->create(['user_id' => $owner->id]);
+
+    $response = $this->actingAs($otherUser)
+        ->getJson(route('cover-letter.generate', ['customJobVacancy' => $vacancy->id]));
+
+    $response->assertStatus(Response::HTTP_NOT_FOUND);
+});
+
+test('passes the requested vacancy description to the cover letter prompt', function (): void {
+    $user = User::factory()->has(Resume::factory(['extracted_text' => 'My resume text']))->create();
+    $vacancy = CustomJobVacancy::factory()->create([
+        'user_id' => $user->id,
+        'description' => 'Unique vacancy description for binding check',
+    ]);
+
+    $this->actingAs($user)
+        ->getJson(route('cover-letter.generate', ['customJobVacancy' => $vacancy->id]))
+        ->assertStatus(Response::HTTP_CREATED);
+
+    \Gemini\Laravel\Facades\Gemini::assertSent(
+        \Gemini\Resources\GenerativeModel::class,
+        callback: function (string $method, array $parameters): bool {
+            return $method === 'generateContent'
+                && str_contains((string) ($parameters[0] ?? ''), 'Unique vacancy description for binding check');
+        }
+    );
+});
