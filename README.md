@@ -16,8 +16,8 @@
 - **PDF Text Extraction** - Parse resumes from PDF files
 - **API Token Authentication** - Secure Laravel Sanctum auth
 - **REST API** - Full CRUD operations
-- **Async Queue Jobs** - Background processing via Redis queue
-- **Redis Caching** - In-memory cache for API responses and rate limiting
+- **Async Queue Jobs** - Background processing via queued jobs and HTTP status polling (Redis worker in the deployed environment; `database` is the local default)
+- **Redis Caching** - Cache for AI responses and API data in deployment, backed by the configured cache store; rate limiting uses Laravel throttle middleware
 - **CI/CD** - Automated testing and deployment via GitHub Actions
 - **Dockerized** - Containerized deployment with Docker Compose
 
@@ -26,7 +26,7 @@
 - Laravel 13
 - PHP 8.5
 - PostgreSQL 16
-- Redis 7 (queue + cache)
+- Redis 7 (queue + cache in the deployed environment)
 - Nginx
 - Laravel Sanctum
 - Google Gemini API
@@ -79,9 +79,10 @@ DB_DATABASE=applyai
 DB_USERNAME=
 DB_PASSWORD=
 
+# Local defaults; the deployed environment sets both to redis
 REDIS_HOST=127.0.0.1
-CACHE_STORE=redis
-QUEUE_CONNECTION=redis
+CACHE_STORE=database
+QUEUE_CONNECTION=database
 
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODELS=gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite
@@ -179,7 +180,7 @@ composer test
 # Type checking
 composer test:types
 
-# Coverage
+# All tests with coverage
 composer test:unit
 ```
 
@@ -190,7 +191,7 @@ composer test:unit
 php artisan users:create
 
 # Clear expired verification codes
-php artisan verification:clear
+php artisan codes:clear
 ```
 
 ## Project Structure
@@ -205,7 +206,7 @@ app/
 │   ├── Controllers/      # API controllers
 │   ├── Requests/         # Form requests
 │   └── Resources/        # API resources
-├── Jobs/                 # Queue jobs (async via Redis)
+├── Jobs/                 # Queue jobs (Redis worker in deployment)
 ├── Models/               # Eloquent models
 ├── Queries/              # Query builders
 ├── Services/             # Business services
