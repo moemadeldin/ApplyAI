@@ -100,6 +100,7 @@ jobs:
             MAIL_FROM_ADDRESS=${{ secrets.MAIL_USERNAME }}
             MAIL_FROM_NAME=ApplyAI
             FRONTEND_URL=https://apply-ai-ui.vercel.app/
+            CORS_ALLOWED_ORIGINS=https://apply-ai-ui.vercel.app
             TURNSTILE_SITE_KEY=${{ secrets.TURNSTILE_SITE_KEY }}
             TURNSTILE_SECRET_KEY=${{ secrets.TURNSTILE_SECRET_KEY }}
             GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
